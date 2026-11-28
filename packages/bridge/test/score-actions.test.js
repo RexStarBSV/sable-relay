@@ -92,18 +92,23 @@ describe('ScoreActions', () => {
   it('blacklist expires after duration', () => {
     const scorer = new PeerScorer()
     const pm = createMockPeerManager()
-    // Use 1ms blacklist duration for testing
     const actions = new ScoreActions(scorer, pm, { blacklistDurationMs: 1 })
 
-    // Blacklist the peer
-    driveScoreBelow(scorer, PEER_A, 0.05)
-    assert.ok(actions.isBlacklisted(PEER_A), 'should be blacklisted initially')
+    // Deterministic clock. The previous version busy-waited real time against a 1ms duration,
+    // which raced the "blacklisted initially" check on a loaded CI runner: the entry could expire
+    // before that assertion even ran. Freeze Date.now and advance it explicitly instead.
+    const realNow = Date.now
+    let fakeNow = realNow()
+    Date.now = () => fakeNow
+    try {
+      driveScoreBelow(scorer, PEER_A, 0.05)
+      assert.ok(actions.isBlacklisted(PEER_A), 'should be blacklisted initially')
 
-    // Wait for expiry
-    const start = Date.now()
-    while (Date.now() - start < 5) { /* busy wait 5ms */ }
-
-    assert.equal(actions.isBlacklisted(PEER_A), false, 'should expire after duration')
+      fakeNow += 2 // advance past the 1ms blacklist duration
+      assert.equal(actions.isBlacklisted(PEER_A), false, 'should expire after duration')
+    } finally {
+      Date.now = realNow
+    }
   })
 
   it('getBlacklistExpiry returns timestamp for blacklisted peer', () => {
