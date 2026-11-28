@@ -1,0 +1,22 @@
+{
+  "name": "relay-federation",
+  "version": "0.1.0",
+  "description": "Federated SPV relay mesh \u2014 BSV developer infrastructure",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "check-teranode": "bash scripts/check-teranode.sh",
+    "check-deps": "bash scripts/check-deps.sh",
+    "check-all": "bash scripts/check-teranode.sh; bash scripts/check-deps.sh",
+    "live-test": "bash scripts/live-test.sh"
+  },
+  "author": "zcooL",
+  "license": "BSL-1.1"
+}

@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Federation Mesh Explorer</title>
+<style>
+  :root {
+    --bg-base: #121518;
+    --bg-glass: rgba(255,255,255,0.06);
+    --bg-glass-hover: rgba(255,255,255,0.09);
+    --bg-surface: rgba(255,255,255,0.04);
+    --bg-input: rgba(0,0,0,0.3);
+    --border: rgba(255,255,255,0.08);
+    --border-light: rgba(255,255,255,0.12);
+    --border-accent: rgba(255,255,255,0.15);
+    --text-primary: #eaf0f6;
+    --text-secondary: #b8c0cc;
+    --text-muted: #6b7280;
+    --text-dim: #3d4450;
+    --accent-blue: #58a6ff;
+    --accent-green: #3fb950;
+    --accent-red: #f85149;
+    --accent-yellow: #d29922;
+    --mono: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --glass-blur: blur(16px) saturate(120%);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg-base);
+    color: var(--text-secondary);
+    font-family: var(--font);
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── Glassmorphism utility ──────────────────────── */
+  .glass {
+    background: var(--bg-glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.2);
+  }
+
+  /* ── Header ──────────────────────────────────────── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    height: 52px;
+    background: rgba(18,21,24,0.85);
+    backdrop-filter: var(--glass-blur);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    z-index: 10;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .header h1 {
+    font-size: 15px;
+    color: var(--text-primary);
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+  }
+  .header h1 span { color: var(--accent-blue); }
+  .mesh-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--bg-glass);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .status-dot.green { background: var(--accent-green); box-shadow: 0 0 8px rgba(63,185,80,0.5); }
+  .status-dot.yellow { background: var(--accent-yellow); box-shadow: 0 0 8px rgba(210,153,34,0.5); }
+  .status-dot.red { background: var(--accent-red); box-shadow: 0 0 8px rgba(248,81,73,0.5); }
+  .status-dot.pulse { animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* ── Header tabs ─────────────────────────────────── */
+  .header-tabs {
+    display: flex;
+    gap: 2px;
+    background: var(--bg-surface);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    border: 1px solid var(--border);
+  }
+  .header-tabs button {
+    padding: 5px 16px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.15s;
+    font-weight: 500;
+  }
+  .header-tabs button.active {
+    background: var(--bg-glass);
+    color: var(--text-primary);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+  .header-tabs button:hover:not(.active) { color: var(--text-secondary); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .header-stats {
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .header-stats .val { color: var(--text-secondary); font-weight: 500; }
+
+  /* ── Main layout ─────────────────────────────────── */
+  .main {
+    display: flex;
+    height: calc(100vh - 52px);
+  }
+
+  /* ── Bridge rail ─────────────────────────────────── */
+  .bridge-rail {
+    width: 220px;
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    flex-shrink: 0;
+    padding: 8px;
+  }
+  .bridge-rail::-webkit-scrollbar { width: 4px; }
+  .bridge-rail::-webkit-scrollbar-track { background: transparent; }
+  .bridge-rail::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 2px; }
+  .bridge-rail-header {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    padding: 8px 10px 6px;
+    font-weight: 500;
+  }
+  .rail-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-bottom: 2px;
+  }
+  .rail-item:hover { background: var(--bg-glass-hover); }
+  .rail-item.selected { background: var(--bg-glass); border: 1px solid var(--border-light); }
+  .rail-item .rail-name { font-size: 13px; font-weight: 500; color: var(--text-primary); flex: 1; }
+  .rail-item .rail-height { font-size: 11px; color: var(--accent-green); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .rail-item .rail-height.offline { color: var(--accent-red); font-family: var(--font); }
+  .rail-item .rail-meta { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+  /* ── Tab content ─────────────────────────────────── */
+  .tab-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+  }
+  .tab-content::-webkit-scrollbar { width: 6px; }
+  .tab-content::-webkit-scrollbar-track { background: transparent; }
+  .tab-content::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+
+  /* ── Stats hero (overview tab) ───────────────────── */
+  .stats-hero {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    padding: 18px 20px;
+    text-align: center;
+  }
+  .stat-card .stat-value {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .stat-card .stat-value.green { color: var(--accent-green); }
+  .stat-card .stat-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    margin-top: 4px;
+  }
+
+  /* ── Overview cards grid ─────────────────────────── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .detail-card {
+    padding: 16px 20px;
+  }
+  .detail-card h3 {
+    color: var(--text-muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    margin-bottom: 10px;
+    font-weight: 500;
+  }
+  .panel-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    font-size: 13px;
+  }
+  .panel-row .label { color: var(--text-muted); }
+  .panel-row .value { color: var(--text-secondary); font-family: var(--mono); font-size: 12px; }
+  .panel-row .value.green { color: var(--accent-green); }
+  .panel-row .value.yellow { color: var(--accent-yellow); }
+  .panel-row .value.red { color: var(--accent-red); }
+
+  /* ── Actions grid ────────────────────────────────── */
+  .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* ── Buttons ─────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-glass);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--bg-glass-hover); border-color: var(--border-accent); }
+  .btn.primary { background: rgba(35,134,54,0.8); border-color: rgba(35,134,54,0.6); color: #fff; }
+  .btn.primary:hover { background: rgba(46,160,67,0.9); }
+  .btn.danger { background: rgba(218,54,51,0.8); border-color: rgba(218,54,51,0.6); color: #fff; }
+  .btn.danger:hover { background: rgba(248,81,73,0.9); }
+  .btn.sm { padding: 4px 10px; font-size: 11px; }
+  .btn.operator-badge { background: rgba(88,166,255,0.12); border-color: rgba(88,166,255,0.3); color: var(--accent-blue); font-size: 11px; padding: 3px 10px; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--text-muted); padding: 4px 8px; }
+  .btn.ghost:hover { color: var(--text-secondary); background: var(--bg-glass); }
+
+  /* ── Protocol badges (hyper-saturated) ──────────── */
+  .proto-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 600;
+    font-family: var(--mono);
+    letter-spacing: 0.3px;
+    vertical-align: middle;
+  }
+  .proto-badge.p2pkh { background: rgba(88,166,255,0.18); color: #79bfff; }
+  .proto-badge.op-return { background: rgba(163,113,247,0.18); color: #bc8cf5; }
+  .proto-badge.b { background: rgba(63,185,80,0.18); color: #4ade80; }
+  .proto-badge.bcat { background: rgba(57,211,185,0.18); color: #5eebd5; }
+  .proto-badge.bcat-part { background: rgba(57,211,185,0.12); color: #5eebd5; }
+  .proto-badge.map { background: rgba(210,153,34,0.2); color: #f0c040; }
+  .proto-badge.metanet { background: rgba(121,192,255,0.18); color: #93d0ff; }
+  .proto-badge.bsv-20 { background: rgba(255,197,61,0.2); color: #ffc53d; }
+  .proto-badge.ordinal { background: rgba(248,81,73,0.18); color: #ff6b63; }
+  .proto-badge.p2sh { background: rgba(139,148,158,0.15); color: #9ca3af; }
+  .proto-badge.multisig { background: rgba(139,148,158,0.15); color: #9ca3af; }
+  .proto-badge.unknown { background: rgba(107,114,128,0.15); color: var(--text-muted); }
+
+  /* ── Mempool tab ─────────────────────────────────── */
+  .mempool-tx {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+  .mempool-tx:hover { background: var(--bg-glass-hover); }
+  .mempool-tx:last-child { border-bottom: none; }
+  .tx-hash-link {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent-blue);
+    word-break: break-all;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .tx-hash-link:hover { text-decoration: underline; }
+  .tx-summary {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 3px;
+  }
+  .tx-output {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-left: 8px;
+    margin-top: 2px;
+  }
+
+  /* ── Tx Explorer tab ─────────────────────────────── */
+  .explorer-search {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .explorer-search input {
+    flex: 1;
+    padding: 10px 14px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--mono);
+    font-size: 13px;
+    transition: border-color 0.2s;
+  }
+  .explorer-search input:focus { outline: none; border-color: var(--accent-blue); }
+  .explorer-search input::placeholder { color: var(--text-dim); }
+
+  .tx-detail-output {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 4px;
+    background: var(--bg-surface);
+  }
+  .tx-detail-output:last-child { border-bottom: none; }
+  .tx-detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .tx-parsed-data {
+    font-size: 11px;
+    margin-top: 6px;
+    padding: 8px 10px;
+    background: var(--bg-input);
+    border-radius: 6px;
+    color: var(--text-muted);
+    line-height: 1.6;
+    word-break: break-all;
+    border: 1px solid var(--border);
+  }
+  .tx-parsed-data .val { color: var(--text-secondary); }
+  .tx-parsed-data .accent { color: #ffc53d; }
+
+  /* ── Inscriptions tab ────────────────────────────── */
+  .inscription-filters {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .inscription-filters select,
+  .inscription-filters input {
+    padding: 8px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-size: 12px;
+    font-family: inherit;
+  }
+  .inscription-filters select { min-width: 160px; }
+  .inscription-filters input { flex: 1; min-width: 200px; font-family: var(--mono); }
+  .inscription-filters select:focus,
+  .inscription-filters input:focus { outline: none; border-color: var(--accent-blue); }
+
+  .inscription-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 10px;
+  }
+  .inscription-card {
+    padding: 14px 16px;
+  }
+  .inscription-card .insc-txid {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent-blue);
+    cursor: pointer;
+    word-break: break-all;
+  }
+  .inscription-card .insc-txid:hover { text-decoration: underline; }
+  .inscription-card .insc-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* ── Peers ───────────────────────────────────────── */
+  .peer-entry {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .peer-entry:last-child { border-bottom: none; }
+  .peer-entry .peer-name { color: var(--accent-blue); font-family: var(--mono); }
+  .peer-entry .peer-meta { color: var(--text-dim); margin-top: 3px; font-size: 11px; }
+  .peer-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 5px;
+  }
+  .peer-dot.green { background: var(--accent-green); }
+  .peer-dot.red { background: var(--accent-red); }
+
+  /* ── Score bars ──────────────────────────────────── */
+  .score-bars { margin-top: 6px; }
+  .score-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    margin-top: 3px;
+  }
+  .score-row .score-label { color: var(--text-dim); width: 26px; text-align: right; font-family: var(--mono); }
+  .score-bar-bg {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .score-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .score-bar-fill.green { background: rgba(63,185,80,0.7); }
+  .score-bar-fill.yellow { background: rgba(210,153,34,0.7); }
+  .score-bar-fill.red { background: rgba(218,54,51,0.7); }
+  .score-row .score-val { color: var(--text-muted); width: 30px; font-family: var(--mono); }
+
+  .error-banner {
+    background: rgba(248,81,73,0.1);
+    border: 1px solid rgba(248,81,73,0.2);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    color: var(--accent-red);
+    font-size: 12px;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+
+  /* ── Mini peer map ───────────────────────────────── */
+  .mini-map svg { width: 100%; height: 180px; display: block; }
+  .mini-map .mm-line { stroke: rgba(88,166,255,0.5); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.5; }
+  .mini-map .mm-line.offline { stroke: var(--accent-red); opacity: 0.2; }
+  .mini-map .mm-ring { fill: none; stroke-width: 2; }
+  .mini-map .mm-bg { fill: var(--bg-base); stroke: var(--border-light); stroke-width: 1; }
+  .mini-map .mm-label { fill: var(--text-muted); font-size: 9px; font-family: inherit; text-anchor: middle; }
+  .mini-map .mm-label.name { fill: var(--accent-blue); font-size: 10px; font-weight: 600; }
+
+  /* ── Modal ───────────────────────────────────────── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: rgba(30,35,42,0.95);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-accent);
+    border-radius: var(--radius);
+    padding: 24px;
+    width: 440px;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+    animation: modalIn 0.15s ease-out;
+  }
+  @keyframes modalIn { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal h2 { color: var(--text-primary); font-size: 16px; margin-bottom: 16px; font-weight: 600; }
+  .modal .form-group { margin-bottom: 14px; }
+  .modal label { display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px; }
+  .modal input, .modal textarea {
+    width: 100%;
+    padding: 8px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .modal textarea { min-height: 80px; resize: vertical; }
+  .modal input:focus, .modal textarea:focus { outline: none; border-color: var(--accent-blue); }
+  .modal .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .modal .warning {
+    background: rgba(210,153,34,0.1);
+    border: 1px solid rgba(210,153,34,0.2);
+    border-radius: 6px;
+    padding: 10px;
+    color: var(--accent-yellow);
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+
+  .job-log {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    max-height: 200px;
+    overflow-y: auto;
+    margin-top: 12px;
+  }
+  .job-log .step { color: var(--text-muted); }
+  .job-log .done { color: var(--accent-green); }
+  .job-log .error { color: var(--accent-red); }
+
+  /* ── Log viewer ──────────────────────────────────── */
+  .log-viewer {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 250px;
+    background: rgba(18,21,24,0.95);
+    backdrop-filter: var(--glass-blur);
+    border-top: 1px solid var(--border-light);
+    z-index: 50;
+    flex-direction: column;
+    animation: slideUp 0.2s ease-out;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .log-viewer.active { display: flex; }
+  .log-viewer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .log-viewer-header h3 {
+    color: var(--text-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    font-weight: 500;
+  }
+  .log-viewer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .log-line { padding: 2px 0; color: var(--text-muted); }
+  .log-line .log-ts { color: var(--text-dim); margin-right: 8px; }
+
+  .no-results {
+    text-align: center;
+    padding: 60px 24px;
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+
+  .tab-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tab-title .count {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  @keyframes dash { to { stroke-dashoffset: -7; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .tab-content > * { animation: fadeIn 0.2s ease-out; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1><span>Federation</span> Mesh</h1>
+    <div class="mesh-badge">
+      <span class="status-dot green pulse" id="meshDot"></span>
+      <span id="meshStatus">loading</span>
+    </div>
+  </div>
+  <div class="header-tabs" id="headerTabs">
+    <button class="active" onclick="setTab('overview')">Overview</button>
+    <button onclick="setTab('mempool')">Mempool</button>
+    <button onclick="setTab('explorer')">Tx Explorer</button>
+    <button onclick="setTab('inscriptions')">Inscriptions</button>
+  </div>
+  <div class="header-right">
+    <div class="header-stats">
+      <span><span class="val" id="hBridgeCount">-</span> bridges</span>
+      <span>height <span class="val" id="hBestHeight">-</span></span>
+      <span><span class="val" id="hTotalPeers">-</span> peers</span>
+      <span>BSV <span class="val" id="hBsvPrice">—</span></span>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="bridge-rail" id="bridgeRail"></div>
+  <div class="tab-content" id="tabContent">
+    <div class="no-results">Connecting to mesh...</div>
+  </div>
+</div>
+
+<!-- Modal overlay -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<!-- Log viewer -->
+<div class="log-viewer" id="logViewer">
+  <div class="log-viewer-header">
+    <h3>Live Bridge Logs</h3>
+    <button class="btn sm ghost" onclick="closeLogViewer()">Close</button>
+  </div>
+  <div class="log-viewer-body" id="logViewerBody"></div>
+</div>
+
+<script>
+// ── QR Code generator ──────────────────────────────
+function generateQR(text) {
+  const EC_L = [7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30];
+  function makeQR(data) {
+    const bits = [];
+    function pushBits(val, len) { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); }
+    pushBits(4, 4); pushBits(data.length, 8);
+    for (let i = 0; i < data.length; i++) pushBits(data.charCodeAt(i), 8);
+    pushBits(0, 4);
+    while (bits.length % 8) bits.push(0);
+    while (bits.length < 152) { pushBits(0xEC, 8); if (bits.length < 152) pushBits(0x11, 8); }
+    const codewords = [];
+    for (let i = 0; i < bits.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | (bits[i + j] || 0); codewords.push(b); }
+    const ecLen = 7;
+    const gf = new Uint8Array(256), gl = new Uint8Array(256);
+    let v = 1;
+    for (let i = 0; i < 255; i++) { gf[i] = v; gl[v] = i; v = (v << 1) ^ (v >= 128 ? 0x11d : 0); }
+    function gfMul(a, b) { return a === 0 || b === 0 ? 0 : gf[(gl[a] + gl[b]) % 255]; }
+    const genPoly = [1];
+    for (let i = 0; i < ecLen; i++) {
+      const newGen = new Array(genPoly.length + 1).fill(0);
+      const factor = gf[i];
+      for (let j = 0; j < genPoly.length; j++) { newGen[j] ^= genPoly[j]; newGen[j + 1] ^= gfMul(genPoly[j], factor); }
+      genPoly.length = 0; genPoly.push(...newGen);
+    }
+    const padded = [...codewords, ...new Array(ecLen).fill(0)];
+    for (let i = 0; i < codewords.length; i++) { const coef = padded[i]; if (coef !== 0) { for (let j = 0; j < genPoly.length; j++) padded[i + j] ^= gfMul(genPoly[j], coef); } }
+    const allWords = [...codewords, ...padded.slice(codewords.length)];
+    const size = 25;
+    const matrix = Array.from({length: size}, () => new Uint8Array(size));
+    const reserved = Array.from({length: size}, () => new Uint8Array(size));
+    function finderPattern(r, c) {
+      for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+        const rr = r + dr, cc = c + dc;
+        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+        const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        const inInner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+        const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+        matrix[rr][cc] = (inInner || onBorder) && inOuter ? 1 : 0;
+        reserved[rr][cc] = 1;
+      }
+    }
+    finderPattern(0, 0); finderPattern(0, size - 7); finderPattern(size - 7, 0);
+    const ar = 18, ac = 18;
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+      const ad = Math.max(Math.abs(dr), Math.abs(dc));
+      matrix[ar + dr][ac + dc] = (ad === 0 || ad === 2) ? 1 : 0;
+      reserved[ar + dr][ac + dc] = 1;
+    }
+    for (let i = 8; i < size - 8; i++) { matrix[6][i] = i % 2 === 0 ? 1 : 0; reserved[6][i] = 1; matrix[i][6] = i % 2 === 0 ? 1 : 0; reserved[i][6] = 1; }
+    matrix[size - 8][8] = 1; reserved[size - 8][8] = 1;
+    for (let i = 0; i < 8; i++) { reserved[8][i] = 1; reserved[8][size - 1 - i] = 1; reserved[i][8] = 1; reserved[size - 1 - i][8] = 1; }
+    reserved[8][8] = 1;
+    const allBits = [];
+    for (const w of allWords) for (let b = 7; b >= 0; b--) allBits.push((w >> b) & 1);
+    let bitIdx = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) {
+        for (let j = 0; j < 2; j++) {
+          const col = right - j;
+          const upward = ((right + 1) / 2 | 0) % 2 === (size > 25 ? 0 : 1);
+          const row = upward ? size - 1 - vert : vert;
+          if (reserved[row][col]) continue;
+          if (bitIdx < allBits.length) matrix[row][col] = allBits[bitIdx++];
+        }
+      }
+    }
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) { if (!reserved[r][c] && (r + c) % 2 === 0) matrix[r][c] ^= 1; }
+    const fmt = [1,1,1,0,1,1,1,1,1,0,0,0,1,0,0];
+    const f1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    const f2 = [[size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],[8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]];
+    for (let i = 0; i < 15; i++) { matrix[f1[i][0]][f1[i][1]] = fmt[i]; matrix[f2[i][0]][f2[i][1]] = fmt[i]; }
+    return { matrix, size };
+  }
+  const { matrix, size } = makeQR(text);
+  const scale = 4, border = 2, total = (size + border * 2) * scale;
+  const canvas = document.createElement('canvas');
+  canvas.width = total; canvas.height = total;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, total, total);
+  ctx.fillStyle = '#000';
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) { if (matrix[r][c]) ctx.fillRect((c + border) * scale, (r + border) * scale, scale, scale); }
+  return canvas.toDataURL();
+}
+
+// ── Configuration ──────────────────────────────────
+// Point these at the bridge(s) you want to monitor; the mesh self-discovers the rest.
+const SEED_BRIDGES = [
+  { name: 'bridge-1', url: 'http://your-bridge-host:9333' }
+];
+let BRIDGES = [...SEED_BRIDGES];
+const POLL_INTERVAL = 5000;
+let discoveryDone = false;
+
+// ── State ──────────────────────────────────────────
+let bridgeData = new Map();
+let selectedBridge = null;
+let operatorTokens = {};
+let logSSE = null;
+let jobSSE = null;
+let activeTab = 'overview';
+let savedExplorerInput = '';
+let savedExplorerResult = '';
+
+try { const saved = localStorage.getItem('relay_operator_tokens'); if (saved) operatorTokens = JSON.parse(saved); } catch {}
+
+// ── Utilities ──────────────────────────────────────
+function fmtUptime(s) {
+  if (!s || s <= 0) return '0m';
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  if (d > 0) return d + 'd ' + h + 'h';
+  if (h > 0) return h + 'h ' + m + 'm';
+  return m + 'm';
+}
+function truncPubkey(pk) { return pk ? pk.slice(0, 8) + ' ... ' + pk.slice(-6) : '(none)'; }
+function scoreColor(v) { return v >= 0.7 ? 'green' : v >= 0.4 ? 'yellow' : 'red'; }
+function fmtSats(n) { return n === null || n === undefined ? '-' : n.toLocaleString(); }
+function fmtHeight(n) { return n > 0 ? n.toLocaleString() : '-'; }
+function isOperator(url) { return !!operatorTokens[url]; }
+function getAuthParam(url) { const t = operatorTokens[url]; return t ? '?auth=' + encodeURIComponent(t) : ''; }
+function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function protocolBadge(type, protocol) {
+  const label = protocol || type || 'unknown';
+  const cls = label.replace(/_/g, '-');
+  return '<span class="proto-badge ' + cls + '">' + escapeHtml(label.toUpperCase()) + '</span>';
+}
+function tryDecodeAscii(hex) {
+  if (!hex || hex.length === 0 || hex.length > 2000) return null;
+  const bytes = [];
+  for (let i = 0; i < hex.length; i += 2) {
+    const b = parseInt(hex.slice(i, i + 2), 16);
+    if (b < 0x20 && b !== 0x0a && b !== 0x0d && b !== 0x09) return null;
+    if (b > 0x7e) return null;
+    bytes.push(b);
+  }
+  return String.fromCharCode(...bytes);
+}
+
+// ── Fetch ──────────────────────────────────────────
+async function fetchBridge(bridge) {
+  try {
+    const r = await fetch(bridge.url + '/status' + getAuthParam(bridge.url), { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    data._name = bridge.name; data._url = bridge.url; data._error = null; data._lastSeen = Date.now();
+    return data;
+  } catch (e) {
+    return { _name: bridge.name, _url: bridge.url, _error: e.message,
+      bridge: { pubkeyHex: null, endpoint: null, meshId: null, uptimeSeconds: 0 },
+      peers: { connected: 0, max: 0, list: [] },
+      headers: { bestHeight: -1, bestHash: null, count: 0 },
+      txs: { mempool: 0, seen: 0 }
+    };
+  }
+}
+async function fetchMempool(bridge) {
+  try {
+    const r = await fetch(bridge.url + '/mempool', { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return { count: 0, txs: [] };
+    return await r.json();
+  } catch { return { count: 0, txs: [] }; }
+}
+async function discoverBridges() {
+  const known = new Map();
+  for (const b of SEED_BRIDGES) known.set(b.url, b.name);
+  for (const seed of SEED_BRIDGES) {
+    try {
+      const r = await fetch(seed.url + '/discover', { signal: AbortSignal.timeout(5000) });
+      if (!r.ok) continue;
+      const data = await r.json();
+      if (!data.bridges) continue;
+      for (const b of data.bridges) {
+        if (!b.statusUrl) continue;
+        const base = b.statusUrl.replace(/\/status$/, '');
+        if (!known.has(base)) {
+          const name = 'bridge-' + (b.pubkeyHex ? b.pubkeyHex.slice(0, 8) : known.size);
+          known.set(base, name);
+        }
+      }
+    } catch {}
+  }
+  BRIDGES = [...known.entries()].map(([url, name]) => ({ name, url }));
+  discoveryDone = true;
+}
+
+// ── Poll ───────────────────────────────────────────
+async function pollAll() {
+  if (!discoveryDone) await discoverBridges();
+  const results = await Promise.all(BRIDGES.map(fetchBridge));
+  const mempools = await Promise.all(BRIDGES.map(fetchMempool));
+  for (let i = 0; i < results.length; i++) {
+    results[i]._mempool = mempools[i];
+    bridgeData.set(results[i]._name, results[i]);
+  }
+  if (!selectedBridge && bridgeData.size > 0) {
+    selectedBridge = bridgeData.keys().next().value;
+  }
+  renderHeader();
+  renderBridgeRail();
+  renderActiveTab();
+}
+
+// ── Header stats ───────────────────────────────────
+function renderHeader() {
+  const all = [...bridgeData.values()];
+  const online = all.filter(b => !b._error);
+  const totalPeers = online.reduce((s, b) => s + b.peers.connected, 0);
+  const bestH = Math.max(...all.map(b => b.headers.bestHeight));
+
+  document.getElementById('hBridgeCount').textContent = online.length + '/' + all.length;
+  document.getElementById('hTotalPeers').textContent = totalPeers;
+  document.getElementById('hBestHeight').textContent = bestH > 0 ? bestH.toLocaleString() : '-';
+
+  const dot = document.getElementById('meshDot');
+  const status = document.getElementById('meshStatus');
+  if (online.length === all.length) { dot.className = 'status-dot green pulse'; status.textContent = 'healthy'; }
+  else if (online.length > 0) { dot.className = 'status-dot yellow pulse'; status.textContent = 'degraded'; }
+  else { dot.className = 'status-dot red pulse'; status.textContent = 'offline'; }
+
+  // BSV price from first online bridge
+  if (online.length > 0 && !document.getElementById('hBsvPrice').dataset.fetching) {
+    document.getElementById('hBsvPrice').dataset.fetching = '1';
+    fetch(online[0]._url + '/price', { signal: AbortSignal.timeout(5000) })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d && d.usd) document.getElementById('hBsvPrice').textContent = '$' + d.usd.toFixed(2); })
+      .catch(() => {})
+      .finally(() => { delete document.getElementById('hBsvPrice').dataset.fetching; });
+  }
+}
+
+// ── Bridge rail ────────────────────────────────────
+function renderBridgeRail() {
+  const el = document.getElementById('bridgeRail');
+  let html = '<div class="bridge-rail-header">Bridges</div>';
+  for (const [name, b] of bridgeData) {
+    const dotColor = b._error ? 'red' : (b.peers.connected > 0 ? 'green' : 'yellow');
+    const sel = selectedBridge === name ? ' selected' : '';
+    html += '<div class="rail-item' + sel + '" onclick="selectBridge(\'' + name + '\')">';
+    html += '<span class="status-dot ' + dotColor + '"></span>';
+    html += '<span class="rail-name">' + name + '</span>';
+    if (b._error) html += '<span class="rail-height offline">off</span>';
+    else html += '<span class="rail-height">' + fmtHeight(b.headers.bestHeight) + '</span>';
+    html += '</div>';
+  }
+  el.innerHTML = html;
+}
+
+// ── Tab system ─────────────────────────────────────
+function setTab(tab) {
+  // Save explorer state before switching
+  if (activeTab === 'explorer') {
+    const inp = document.getElementById('txLookupInput');
+    const res = document.getElementById('txLookupResult');
+    if (inp) savedExplorerInput = inp.value;
+    if (res) savedExplorerResult = res.innerHTML;
+  }
+  activeTab = tab;
+  const buttons = document.querySelectorAll('#headerTabs button');
+  const tabs = ['overview', 'mempool', 'explorer', 'inscriptions'];
+  buttons.forEach((btn, i) => btn.classList.toggle('active', tabs[i] === tab));
+  renderActiveTab();
+}
+
+function renderActiveTab() {
+  const el = document.getElementById('tabContent');
+  switch (activeTab) {
+    case 'overview': el.innerHTML = renderOverviewTab(); break;
+    case 'mempool': el.innerHTML = renderMempoolTab(); break;
+    case 'explorer': el.innerHTML = renderExplorerTab(); restoreExplorer(); break;
+    case 'inscriptions': el.innerHTML = renderInscriptionsTab(); break;
+    default: el.innerHTML = renderOverviewTab();
+  }
+}
+
+function selectBridge(name) {
+  selectedBridge = name;
+  renderBridgeRail();
+  renderActiveTab();
+}
+
+// ── Overview tab ───────────────────────────────────
+function renderOverviewTab() {
+  const all = [...bridgeData.values()];
+  const online = all.filter(b => !b._error);
+  const totalPeers = online.reduce((s, b) => s + b.peers.connected, 0);
+  const bestH = Math.max(...all.map(b => b.headers.bestHeight));
+  const totalMempool = online.reduce((s, b) => s + (b.txs ? b.txs.mempool : 0), 0);
+
+  let html = '<div class="stats-hero">';
+  html += '<div class="stat-card glass"><div class="stat-value">' + online.length + '<span style="color:var(--text-dim);font-weight:400"> / ' + all.length + '</span></div><div class="stat-label">Bridges Online</div></div>';
+  html += '<div class="stat-card glass"><div class="stat-value green">' + fmtHeight(bestH) + '</div><div class="stat-label">Best Height</div></div>';
+  html += '<div class="stat-card glass"><div class="stat-value">' + totalPeers + '</div><div class="stat-label">Mesh Peers</div></div>';
+  html += '<div class="stat-card glass"><div class="stat-value">' + totalMempool + '</div><div class="stat-label">Mempool Txs</div></div>';
+  const priceEl = document.getElementById('hBsvPrice');
+  const priceText = priceEl && priceEl.textContent !== '—' ? priceEl.textContent : '—';
+  html += '<div class="stat-card glass"><div class="stat-value">' + priceText + '</div><div class="stat-label">BSV / USD</div></div>';
+  html += '</div>';
+
+  const b = bridgeData.get(selectedBridge);
+  if (!b) return html + '<div class="no-results">Select a bridge from the rail</div>';
+
+  const op = b.operator === true;
+  const color = b._error ? 'red' : (b.peers.connected > 0 ? 'green' : 'yellow');
+  const statusText = b._error ? 'offline' : (b.peers.connected > 0 ? 'online' : 'no peers');
+
+  // Bridge header
+  html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">';
+  html += '<div style="display:flex;align-items:center;gap:10px"><span class="status-dot ' + color + '"></span><span style="font-size:16px;font-weight:600;color:var(--text-primary)">' + b._name + '</span>';
+  if (op) html += ' <span class="btn sm operator-badge">Operator</span>';
+  html += '</div>';
+  if (!op && !isOperator(b._url)) html += '<button class="btn sm" onclick="showAuthModal(\'' + b._url + '\')">Operator Login</button>';
+  else if (!op && isOperator(b._url)) html += '<button class="btn sm" onclick="showAuthModal(\'' + b._url + '\')">Re-auth</button>';
+  html += '</div>';
+
+  if (b._error) html += '<div class="error-banner">' + b._error + '</div>';
+
+  html += '<div class="cards-grid">';
+
+  // Bridge info card
+  html += '<div class="detail-card glass"><h3>Bridge</h3>';
+  html += '<div class="panel-row"><span class="label">Status</span><span class="value ' + color + '">' + statusText + '</span></div>';
+  html += '<div class="panel-row"><span class="label">Pubkey</span><span class="value">' + truncPubkey(b.bridge.pubkeyHex) + '</span></div>';
+  if (op) {
+    html += '<div class="panel-row"><span class="label">Endpoint</span><span class="value">' + (b.bridge.endpoint || '-') + '</span></div>';
+    if (b.bridge.domains && b.bridge.domains.length > 0) {
+      html += '<div class="panel-row"><span class="label">Domains</span><span class="value">' + b.bridge.domains.join(', ') + '</span></div>';
+    }
+  }
+  html += '<div class="panel-row"><span class="label">Mesh ID</span><span class="value">' + (b.bridge.meshId || '-') + '</span></div>';
+  html += '<div class="panel-row"><span class="label">Uptime</span><span class="value">' + fmtUptime(b.bridge.uptimeSeconds) + '</span></div>';
+  html += '</div>';
+
+  // Network card
+  html += '<div class="detail-card glass"><h3>Network</h3>';
+  html += '<div class="panel-row"><span class="label">Best Height</span><span class="value green">' + fmtHeight(b.headers.bestHeight) + '</span></div>';
+  html += '<div class="panel-row"><span class="label">Best Hash</span><span class="value">' + (b.headers.bestHash ? b.headers.bestHash.slice(0, 16) + '...' : '-') + '</span></div>';
+  html += '<div class="panel-row"><span class="label">Headers</span><span class="value">' + b.headers.count.toLocaleString() + '</span></div>';
+  html += '<div class="panel-row"><span class="label">Mempool</span><span class="value">' + b.txs.mempool + ' txs</span></div>';
+  html += '<div class="panel-row"><span class="label">Seen</span><span class="value">' + b.txs.seen + ' txs</span></div>';
+  html += '</div>';
+
+  // Wallet card (operator)
+  if (op && b.wallet) {
+    html += '<div class="detail-card glass"><h3>Wallet</h3>';
+    if (b.bridge.address) {
+      html += '<div class="panel-row"><span class="label">Address</span><span class="value" style="font-size:10px;word-break:break-all">' + b.bridge.address + '</span></div>';
+      html += '<div style="text-align:center;padding:10px 0"><img src="' + generateQR(b.bridge.address) + '" alt="QR" style="border-radius:6px" width="100" height="100"></div>';
+    }
+    html += '<div class="panel-row"><span class="label">Balance</span><span class="value green">' + fmtSats(b.wallet.balanceSats) + ' sats</span></div>';
+    html += '<div class="panel-row"><span class="label">UTXOs</span><span class="value">' + (b.wallet.utxoCount || 0) + '</span></div>';
+    html += '</div>';
+  }
+
+  // BSV Node card
+  if (b.bsvNode) {
+    html += '<div class="detail-card glass"><h3>BSV Node</h3>';
+    html += '<div class="panel-row"><span class="label">Status</span><span class="value ' + (b.bsvNode.connected ? 'green' : 'red') + '">' + (b.bsvNode.connected ? 'Connected' : 'Disconnected') + '</span></div>';
+    html += '<div class="panel-row"><span class="label">Peers</span><span class="value">' + (b.bsvNode.peers || 0) + '</span></div>';
+    html += '<div class="panel-row"><span class="label">Height</span><span class="value">' + (b.bsvNode.height ? b.bsvNode.height.toLocaleString() : '-') + '</span></div>';
+    html += '</div>';
+  }
+
+  // Peers card
+  html += '<div class="detail-card glass"><h3>Peers (' + b.peers.connected + '/' + b.peers.max + ')</h3>';
+  if (b.peers.list.length === 0) {
+    html += '<div style="color:var(--text-dim);font-size:12px">No peers connected</div>';
+  } else {
+    for (const p of b.peers.list) {
+      const dotC = p.connected ? 'green' : 'red';
+      html += '<div class="peer-entry"><div><span class="peer-dot ' + dotC + '"></span><span class="peer-name">' + truncPubkey(p.pubkeyHex) + '</span> <span style="color:var(--text-dim)">score ' + (p.score !== undefined ? p.score.toFixed(2) : '?') + '</span></div>';
+      html += '<div class="peer-meta">' + (p.endpoint || '') + (p.health ? ' &middot; ' + p.health : '') + '</div>';
+      if (p.scoreBreakdown) html += renderScoreBars(p.scoreBreakdown);
+      html += '</div>';
+    }
+  }
+  html += '</div>';
+
+  // Actions card (operator)
+  if (op) {
+    html += '<div class="detail-card glass"><h3>Actions</h3>';
+    html += '<div class="actions-grid">';
+    html += '<button class="btn primary" onclick="showRegisterModal(\'' + b._url + '\')">Register</button>';
+    html += '<button class="btn danger" onclick="showDeregisterModal(\'' + b._url + '\')">Deregister</button>';
+    html += '<button class="btn" onclick="showSendModal(\'' + b._url + '\')">Send</button>';
+    html += '<button class="btn" onclick="showConnectModal(\'' + b._url + '\')">Connect Peer</button>';
+    html += '</div>';
+    html += '<button class="btn ghost" onclick="openLogViewer(\'' + b._url + '\')" style="width:100%;margin-top:8px">View Live Logs</button>';
+    if (isOperator(b._url)) html += '<button class="btn ghost" onclick="logoutOperator(\'' + b._url + '\')" style="width:100%;margin-top:4px;color:var(--text-dim)">Logout</button>';
+    html += '</div>';
+  }
+
+  // Mini map card
+  if (b.peers && b.peers.list && b.peers.list.length > 0) {
+    html += '<div class="detail-card glass"><h3>Mesh Map</h3>' + renderMiniMap(b) + '</div>';
+  }
+
+  html += '</div>'; // cards-grid
+
+  html += '<div style="color:var(--text-dim);font-size:10px;text-align:center;padding:12px 0">Updated ' + new Date().toLocaleTimeString() + '</div>';
+  return html;
+}
+
+// ── Mempool tab ────────────────────────────────────
+function renderMempoolTab() {
+  const b = bridgeData.get(selectedBridge);
+  if (!b) return '<div class="no-results">Select a bridge</div>';
+
+  let html = '<div class="tab-title">Mempool <span class="count">' + (b._mempool ? b._mempool.count : 0) + ' transactions</span></div>';
+
+  if (!b._mempool || b._mempool.txs.length === 0) {
+    html += '<div class="glass" style="padding:40px;text-align:center"><div style="color:var(--text-dim)">No transactions in mempool</div></div>';
+    return html;
+  }
+
+  html += '<div class="glass" style="padding:0;overflow:hidden">';
+  for (const tx of b._mempool.txs) {
+    const totalOut = tx.outputs.reduce((s, o) => s + o.satoshis, 0);
+    html += '<div class="mempool-tx" onclick="setTab(\'explorer\');setTimeout(()=>{const i=document.getElementById(\'txLookupInput\');if(i){i.value=\'' + tx.txid + '\';lookupTx(\'' + b._url + '\')}},50)">';
+    html += '<div class="tx-hash-link">' + tx.txid + '</div>';
+    html += '<div class="tx-summary">' + tx.size + ' bytes &middot; ' + tx.inputs.length + ' in &middot; ' + tx.outputs.length + ' out &middot; ' + fmtSats(totalOut) + ' sats</div>';
+    for (const o of tx.outputs) {
+      html += '<div class="tx-output">' + protocolBadge(o.type, o.protocol) + ' #' + o.vout + ': ' + fmtSats(o.satoshis) + ' sats';
+      if (o.hash160) html += ' <span style="color:var(--text-dim)">' + o.hash160 + '</span>';
+      html += '</div>';
+      if (o.parsed) html += renderParsedData(o.type, o.protocol, o.parsed);
+      else if (o.type === 'op_return' && o.data && o.data.length > 0) html += renderRawOpReturn(o.data);
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+// ── Tx Explorer tab ────────────────────────────────
+function renderExplorerTab() {
+  const b = bridgeData.get(selectedBridge);
+  const url = b ? b._url : '';
+
+  let html = '<div class="tab-title">Transaction Explorer</div>';
+  html += '<div class="explorer-search">';
+  html += '<input type="text" id="txLookupInput" placeholder="Paste txid (64 hex chars)" onkeydown="if(event.key===\'Enter\')lookupTx(\'' + url + '\')">';
+  html += '<button class="btn primary" onclick="lookupTx(\'' + url + '\')">Lookup</button>';
+  html += '</div>';
+  html += '<div id="txLookupResult"></div>';
+  return html;
+}
+
+function restoreExplorer() {
+  const inp = document.getElementById('txLookupInput');
+  const res = document.getElementById('txLookupResult');
+  if (inp && savedExplorerInput) inp.value = savedExplorerInput;
+  if (res && savedExplorerResult) res.innerHTML = savedExplorerResult;
+}
+
+async function lookupTx(bridgeUrl) {
+  const input = document.getElementById('txLookupInput');
+  const txid = input ? input.value.trim() : '';
+  const el = document.getElementById('txLookupResult');
+  if (!el) return;
+  if (!txid || txid.length !== 64 || !/^[0-9a-fA-F]+$/.test(txid)) {
+    el.innerHTML = '<div style="color:var(--accent-red);font-size:12px;margin-top:12px">Enter a valid 64-character hex txid</div>';
+    return;
+  }
+  el.innerHTML = '<div style="color:var(--text-muted);font-size:12px;margin-top:12px">Fetching from bridge...</div>';
+  savedExplorerInput = txid;
+  try {
+    const r = await fetch(bridgeUrl + '/tx/' + txid, { signal: AbortSignal.timeout(15000) });
+    const data = await r.json();
+    if (data.error) {
+      el.innerHTML = '<div style="color:var(--accent-red);font-size:12px;margin-top:12px">' + escapeHtml(data.error) + '</div>';
+      savedExplorerResult = el.innerHTML;
+      return;
+    }
+    el.innerHTML = renderTxDetail(data);
+    savedExplorerResult = el.innerHTML;
+  } catch (e) {
+    el.innerHTML = '<div style="color:var(--accent-red);font-size:12px;margin-top:12px">' + escapeHtml(e.message) + '</div>';
+    savedExplorerResult = el.innerHTML;
+  }
+}
+
+function renderTxDetail(tx) {
+  let html = '<div class="glass" style="padding:16px;margin-top:12px">';
+  html += '<div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">';
+  html += 'Source: <span style="color:var(--text-secondary)">' + escapeHtml(tx.source || '?') + '</span>';
+  html += ' &middot; ' + (tx.size || 0) + ' bytes';
+  html += ' &middot; ' + (tx.inputs ? tx.inputs.length : 0) + ' in';
+  html += ' &middot; ' + (tx.outputs ? tx.outputs.length : 0) + ' out';
+  html += '</div>';
+  if (tx.outputs) {
+    for (const o of tx.outputs) {
+      html += '<div class="tx-detail-output">';
+      html += '<div class="tx-detail-row">';
+      html += '<span>' + protocolBadge(o.type, o.protocol) + ' <span style="color:var(--text-muted);font-size:11px">#' + o.vout + '</span></span>';
+      html += '<span style="font-family:var(--mono);font-size:12px;color:var(--text-secondary)">' + fmtSats(o.satoshis) + ' sats</span>';
+      html += '</div>';
+      if (o.hash160) html += '<div style="font-size:10px;color:var(--text-dim);font-family:var(--mono);margin-top:3px">hash160: ' + o.hash160 + '</div>';
+      if (o.parsed) html += renderParsedData(o.type, o.protocol, o.parsed);
+      else if (o.type === 'op_return' && o.data && o.data.length > 0) html += renderRawOpReturn(o.data);
+      html += '</div>';
+    }
+  }
+  html += '</div>';
+  return html;
+}
+
+// ── Parsed data rendering ──────────────────────────
+function renderRawOpReturn(pushes) {
+  let html = '<div class="tx-parsed-data">';
+  html += '<div style="color:var(--text-dim);font-size:10px;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px">Push Data</div>';
+  for (let i = 0; i < pushes.length && i < 20; i++) {
+    const hex = pushes[i];
+    if (!hex) { html += '<span style="color:var(--text-dim)">#' + i + ': [empty]</span><br>'; continue; }
+    const ascii = tryDecodeAscii(hex);
+    if (ascii) {
+      html += '#' + i + ': <span class="val">"' + escapeHtml(ascii) + '"</span><br>';
+    } else {
+      const display = hex.length > 40 ? hex.slice(0, 40) + '...' : hex;
+      html += '#' + i + ': <span style="color:var(--text-dim);font-family:var(--mono)">' + display + '</span> <span style="color:var(--text-dim)">(' + (hex.length / 2) + 'B)</span><br>';
+    }
+  }
+  if (pushes.length > 20) html += '<span style="color:var(--text-dim)">... ' + (pushes.length - 20) + ' more pushes</span>';
+  html += '</div>';
+  return html;
+}
+
+function renderParsedData(type, protocol, parsed) {
+  if (!parsed) return '';
+  let html = '<div class="tx-parsed-data">';
+
+  if (protocol === 'b') {
+    html += 'Mime: <span class="val">' + escapeHtml(parsed.mimeType || '-') + '</span>';
+    if (parsed.filename) html += ' &middot; File: <span class="val">' + escapeHtml(parsed.filename) + '</span>';
+    if (parsed.encoding) html += ' &middot; Enc: ' + escapeHtml(parsed.encoding);
+  } else if (protocol === 'bcat') {
+    html += 'Mime: <span class="val">' + escapeHtml(parsed.mimeType || '-') + '</span>';
+    if (parsed.filename) html += ' &middot; File: <span class="val">' + escapeHtml(parsed.filename) + '</span>';
+    html += ' &middot; Chunks: <span class="val">' + (parsed.chunkTxids ? parsed.chunkTxids.length : 0) + '</span>';
+  } else if (protocol === 'bcat-part') {
+    html += 'Chunk data: <span class="val">' + (parsed.data ? (parsed.data.length / 2) + ' bytes' : '-') + '</span>';
+  } else if (protocol === 'map') {
+    html += 'Action: <span class="val">' + escapeHtml(parsed.action || '-') + '</span>';
+    if (parsed.pairs) {
+      for (const [k, v] of Object.entries(parsed.pairs)) {
+        html += '<br>' + escapeHtml(k) + ': <span class="val">' + escapeHtml(v) + '</span>';
+      }
+    }
+  } else if (protocol === 'metanet') {
+    html += 'Node: <span class="val">' + escapeHtml(parsed.nodeAddress || '-') + '</span>';
+    if (parsed.parentTxid) html += '<br>Parent: <span class="val" style="font-size:10px">' + parsed.parentTxid + '</span>';
+  } else if (protocol === 'bsv-20') {
+    if (parsed.bsv20) {
+      html += 'Op: <span class="accent">' + escapeHtml(parsed.bsv20.op || '-') + '</span>';
+      if (parsed.bsv20.tick) html += ' &middot; Tick: <span class="val">' + escapeHtml(parsed.bsv20.tick) + '</span>';
+      if (parsed.bsv20.id) html += ' &middot; ID: <span class="val" style="font-size:10px">' + parsed.bsv20.id.slice(0, 16) + '...</span>';
+      if (parsed.bsv20.amt) html += ' &middot; Amt: <span class="val">' + escapeHtml(parsed.bsv20.amt) + '</span>';
+    } else {
+      html += 'Type: <span class="val">' + escapeHtml(parsed.contentType || '-') + '</span>';
+    }
+  } else if (protocol === 'ordinal') {
+    html += 'Type: <span class="val">' + escapeHtml(parsed.contentType || '-') + '</span>';
+    if (parsed.content) html += ' &middot; Size: <span class="val">' + (parsed.content.length / 2) + ' bytes</span>';
+  } else if (type === 'p2sh') {
+    html += 'Script hash: <span class="val" style="font-family:var(--mono)">' + (parsed.scriptHash || '-') + '</span>';
+  } else if (type === 'multisig') {
+    html += '<span class="val">' + parsed.m + '-of-' + parsed.n + ' multisig</span>';
+  } else {
+    const s = JSON.stringify(parsed);
+    html += '<span class="val">' + escapeHtml(s.length > 120 ? s.slice(0, 120) + '...' : s) + '</span>';
+  }
+
+  html += '</div>';
+  return html;
+}
+
+// ── Inscriptions tab ───────────────────────────────
+function renderInscriptionsTab() {
+  const b = bridgeData.get(selectedBridge);
+  if (!b) return '<div class="no-results">Select a bridge</div>';
+
+  let html = '<div class="tab-title">Inscriptions</div>';
+  html += '<div class="inscription-filters">';
+  html += '<select id="mimeFilter">';
+  html += '<option value="">All types</option>';
+  html += '<option value="image/png">image/png</option>';
+  html += '<option value="image/jpeg">image/jpeg</option>';
+  html += '<option value="image/webp">image/webp</option>';
+  html += '<option value="image/svg+xml">image/svg+xml</option>';
+  html += '<option value="text/plain">text/plain</option>';
+  html += '<option value="text/html">text/html</option>';
+  html += '<option value="application/json">application/json</option>';
+  html += '<option value="application/bsv-20">BSV-20 tokens</option>';
+  html += '</select>';
+  html += '<input type="text" id="addressFilter" placeholder="Filter by address...">';
+  html += '<button class="btn primary sm" onclick="fetchInscriptions()">Search</button>';
+  html += '</div>';
+  html += '<div id="inscriptionResults"><div style="color:var(--text-dim);text-align:center;padding:30px">Click Search to load inscriptions from the bridge index</div></div>';
+  return html;
+}
+
+async function fetchInscriptions() {
+  const b = bridgeData.get(selectedBridge);
+  if (!b) return;
+  const mime = document.getElementById('mimeFilter')?.value || '';
+  const address = document.getElementById('addressFilter')?.value.trim() || '';
+  const el = document.getElementById('inscriptionResults');
+  if (!el) return;
+
+  el.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:30px">Loading...</div>';
+
+  let url = b._url + '/inscriptions?limit=50';
+  if (mime) url += '&mime=' + encodeURIComponent(mime);
+  if (address) url += '&address=' + encodeURIComponent(address);
+
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const data = await r.json();
+    if (data.error) { el.innerHTML = '<div style="color:var(--accent-red);padding:20px">' + escapeHtml(data.error) + '</div>'; return; }
+    renderInscriptionList(el, data);
+  } catch (e) {
+    el.innerHTML = '<div style="color:var(--accent-red);padding:20px">' + escapeHtml(e.message) + '</div>';
+  }
+}
+
+function renderInscriptionList(el, data) {
+  if (data.inscriptions.length === 0) {
+    el.innerHTML = '<div class="glass" style="padding:30px;text-align:center"><div style="color:var(--text-dim)">No inscriptions found</div><div style="color:var(--text-dim);font-size:11px;margin-top:4px">' + data.total + ' total indexed</div></div>';
+    return;
+  }
+
+  let html = '<div style="color:var(--text-muted);font-size:11px;margin-bottom:10px">' + data.count + ' results &middot; ' + data.total + ' total indexed</div>';
+  html += '<div class="inscription-grid">';
+  for (const insc of data.inscriptions) {
+    html += '<div class="inscription-card glass">';
+    html += '<div class="insc-txid" onclick="setTab(\'explorer\');setTimeout(()=>{const i=document.getElementById(\'txLookupInput\');if(i){i.value=\'' + insc.txid + '\';const b=bridgeData.get(selectedBridge);if(b)lookupTx(b._url)}},50)">' + insc.txid + ':' + insc.vout + '</div>';
+    html += '<div class="insc-meta">';
+    html += protocolBadge('ordinal', insc.isBsv20 ? 'bsv-20' : 'ordinal');
+    if (insc.contentType) html += '<span>' + escapeHtml(insc.contentType) + '</span>';
+    if (insc.contentSize) html += '<span>' + insc.contentSize + ' bytes</span>';
+    html += '<span>' + new Date(insc.timestamp).toLocaleString() + '</span>';
+    html += '</div>';
+    if (insc.isBsv20 && insc.bsv20) {
+      html += '<div style="font-size:11px;margin-top:6px;color:var(--text-muted)">';
+      html += 'Op: <span style="color:#ffc53d">' + escapeHtml(insc.bsv20.op || '-') + '</span>';
+      if (insc.bsv20.tick) html += ' &middot; Tick: <span style="color:var(--text-secondary)">' + escapeHtml(insc.bsv20.tick) + '</span>';
+      if (insc.bsv20.amt) html += ' &middot; Amt: <span style="color:var(--text-secondary)">' + escapeHtml(insc.bsv20.amt) + '</span>';
+      html += '</div>';
+    }
+    if (insc.address) {
+      html += '<div style="font-size:10px;margin-top:4px;color:var(--text-dim);font-family:var(--mono)">addr: ' + insc.address + '</div>';
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ── Mini peer map ──────────────────────────────────
+function renderMiniMap(b) {
+  if (!b.peers || !b.peers.list || b.peers.list.length === 0) return '';
+  const W = 340, H = 180;
+  const cx = W / 2, cy = H / 2;
+  const peers = b.peers.list;
+  const n = peers.length;
+  const mainR = 22, peerR = 16;
+  const orbit = Math.min(W, H) * 0.32;
+  const positions = [];
+  for (let i = 0; i < n; i++) {
+    const angle = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    positions.push({ x: cx + orbit * Math.cos(angle), y: cy + orbit * Math.sin(angle) });
+  }
+  let svg = '<div class="mini-map"><svg viewBox="0 0 ' + W + ' ' + H + '">';
+  for (let i = 0; i < n; i++) {
+    const cls = peers[i].connected ? 'mm-line' : 'mm-line offline';
+    svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + positions[i].x + '" y2="' + positions[i].y + '" class="' + cls + '" style="animation:dash 1.5s linear infinite"/>';
+  }
+  svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (mainR + 2) + '" class="mm-ring" stroke="' + 'var(--accent-blue)' + '" stroke-width="2"/>';
+  svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + mainR + '" class="mm-bg"/>';
+  svg += '<text x="' + cx + '" y="' + (cy + 4) + '" class="mm-label name" font-size="8">' + b._name + '</text>';
+  for (let i = 0; i < n; i++) {
+    const p = peers[i];
+    const px = positions[i].x, py = positions[i].y;
+    const ringColor = p.connected ? 'var(--accent-green)' : 'var(--accent-red)';
+    svg += '<circle cx="' + px + '" cy="' + py + '" r="' + (peerR + 2) + '" class="mm-ring" stroke="' + ringColor + '"/>';
+    svg += '<circle cx="' + px + '" cy="' + py + '" r="' + peerR + '" class="mm-bg"/>';
+    svg += '<text x="' + px + '" y="' + (py + 3) + '" class="mm-label" font-size="8">' + truncPubkey(p.pubkeyHex).slice(0, 8) + '</text>';
+  }
+  svg += '</svg></div>';
+  return svg;
+}
+
+function renderScoreBars(breakdown) {
+  if (!breakdown) return '';
+  const labels = [['UPT', breakdown.uptime], ['RTT', breakdown.responseTime], ['ACC', breakdown.dataAccuracy], ['STK', breakdown.stakeAge]];
+  let html = '<div class="score-bars">';
+  for (const [label, val] of labels) {
+    const pct = Math.round(val * 100);
+    html += '<div class="score-row"><span class="score-label">' + label + '</span><div class="score-bar-bg"><div class="score-bar-fill ' + scoreColor(val) + '" style="width:' + pct + '%"></div></div><span class="score-val">' + val.toFixed(2) + '</span></div>';
+  }
+  return html + '</div>';
+}
+
+// ── Modal system ───────────────────────────────────
+function openModal(html) { document.getElementById('modalContent').innerHTML = html; document.getElementById('modalOverlay').classList.add('active'); }
+function closeModal() { document.getElementById('modalOverlay').classList.remove('active'); if (jobSSE) { jobSSE.close(); jobSSE = null; } }
+
+function showAuthModal(bridgeUrl) {
+  const existing = operatorTokens[bridgeUrl] || '';
+  openModal('<h2>Operator Login</h2><div class="form-group"><label>statusSecret (from bridge config.json)</label><input type="password" id="authInput" value="' + existing + '" placeholder="64-char hex token"></div><div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveAuth(\'' + bridgeUrl + '\')">Login</button></div>');
+  setTimeout(() => document.getElementById('authInput').focus(), 100);
+}
+function saveAuth(bridgeUrl) { const t = document.getElementById('authInput').value.trim(); if (!t) delete operatorTokens[bridgeUrl]; else operatorTokens[bridgeUrl] = t; localStorage.setItem('relay_operator_tokens', JSON.stringify(operatorTokens)); closeModal(); pollAll(); }
+function logoutOperator(bridgeUrl) { delete operatorTokens[bridgeUrl]; localStorage.setItem('relay_operator_tokens', JSON.stringify(operatorTokens)); pollAll(); }
+
+function showRegisterModal(bridgeUrl) {
+  openModal('<h2>Register Bridge</h2><div class="warning">This will broadcast a stake bond + registration transaction to the BSV network. Ensure your bridge wallet is funded.</div><div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="regBtn" onclick="doRegister(\'' + bridgeUrl + '\')">Register</button></div><div id="jobLog" class="job-log" style="display:none"></div>');
+}
+async function doRegister(bridgeUrl) {
+  document.getElementById('regBtn').disabled = true; document.getElementById('regBtn').textContent = 'Registering...'; document.getElementById('jobLog').style.display = 'block';
+  try { const r = await fetch(bridgeUrl + '/register' + getAuthParam(bridgeUrl), { method: 'POST' }); if (!r.ok) { const err = await r.json().catch(() => ({ error: 'HTTP ' + r.status })); appendJobLog('error', err.error || 'Failed'); return; } const { stream } = await r.json(); streamJob(bridgeUrl + stream); } catch (e) { appendJobLog('error', e.message); }
+}
+
+function showDeregisterModal(bridgeUrl) {
+  openModal('<h2>Deregister Bridge</h2><div class="form-group"><label>Reason (optional)</label><input type="text" id="deregReason" value="shutdown" placeholder="e.g. maintenance"></div><div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger" id="deregBtn" onclick="doDeregister(\'' + bridgeUrl + '\')">Deregister</button></div><div id="jobLog" class="job-log" style="display:none"></div>');
+}
+async function doDeregister(bridgeUrl) {
+  const reason = document.getElementById('deregReason').value.trim() || 'shutdown'; document.getElementById('deregBtn').disabled = true; document.getElementById('deregBtn').textContent = 'Deregistering...'; document.getElementById('jobLog').style.display = 'block';
+  try { const r = await fetch(bridgeUrl + '/deregister' + getAuthParam(bridgeUrl), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) }); if (!r.ok) { const err = await r.json().catch(() => ({ error: 'HTTP ' + r.status })); appendJobLog('error', err.error || 'Failed'); return; } const { stream } = await r.json(); streamJob(bridgeUrl + stream); } catch (e) { appendJobLog('error', e.message); }
+}
+
+function showSendModal(bridgeUrl) {
+  openModal('<h2>Send BSV</h2><div class="form-group"><label>Destination Address</label><input type="text" id="sendAddress" placeholder="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"></div><div class="form-group"><label>Amount (satoshis)</label><input type="number" id="sendAmount" placeholder="10000" min="546"></div><div class="warning">This will broadcast a transaction from the bridge wallet.</div><div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger" id="sendBtn" onclick="doSend(\'' + bridgeUrl + '\')">Send</button></div><div id="jobLog" class="job-log" style="display:none"></div>');
+}
+async function doSend(bridgeUrl) {
+  const toAddress = document.getElementById('sendAddress').value.trim(); const amount = parseInt(document.getElementById('sendAmount').value, 10); if (!toAddress) { alert('Enter a destination address'); return; } if (!amount || amount < 546) { alert('Amount must be at least 546 sats'); return; }
+  document.getElementById('sendBtn').disabled = true; document.getElementById('sendBtn').textContent = 'Sending...'; document.getElementById('jobLog').style.display = 'block';
+  try { const r = await fetch(bridgeUrl + '/send' + getAuthParam(bridgeUrl), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ toAddress, amount }) }); if (!r.ok) { const err = await r.json().catch(() => ({ error: 'HTTP ' + r.status })); appendJobLog('error', err.error || 'Failed'); return; } const { stream } = await r.json(); streamJob(bridgeUrl + stream); } catch (e) { appendJobLog('error', e.message); }
+}
+
+function showConnectModal(bridgeUrl) {
+  openModal('<h2>Connect to Peer</h2><div class="form-group"><label>Peer WebSocket Endpoint</label><input type="text" id="connectEndpoint" placeholder="ws://host:port"></div><div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="connectBtn" onclick="doConnect(\'' + bridgeUrl + '\')">Connect</button></div><div id="connectResult" style="margin-top:12px;font-size:13px;display:none"></div>');
+}
+async function doConnect(bridgeUrl) {
+  const endpoint = document.getElementById('connectEndpoint').value.trim(); if (!endpoint) return; document.getElementById('connectBtn').disabled = true; document.getElementById('connectBtn').textContent = 'Connecting...';
+  try { const r = await fetch(bridgeUrl + '/connect' + getAuthParam(bridgeUrl), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }); const data = await r.json(); const el = document.getElementById('connectResult'); el.style.display = 'block'; if (r.ok) { el.innerHTML = '<span style="color:var(--accent-green)">' + data.status + ': ' + data.endpoint + '</span>'; setTimeout(() => pollAll(), 2000); } else { el.innerHTML = '<span style="color:var(--accent-red)">' + (data.error || 'Failed') + '</span>'; } } catch (e) { document.getElementById('connectResult').style.display = 'block'; document.getElementById('connectResult').innerHTML = '<span style="color:var(--accent-red)">' + e.message + '</span>'; }
+}
+
+// ── Job SSE streaming ──────────────────────────────
+function streamJob(streamUrl) {
+  if (jobSSE) jobSSE.close();
+  jobSSE = new EventSource(streamUrl);
+  jobSSE.onmessage = (e) => { try { const ev = JSON.parse(e.data); if (ev.type === 'end') { jobSSE.close(); jobSSE = null; if (ev.status === 'completed') appendJobLog('done', 'Completed successfully'); setTimeout(() => pollAll(), 1000); return; } appendJobLog(ev.type || 'step', ev.message); } catch {} };
+  jobSSE.onerror = () => { appendJobLog('error', 'SSE connection lost'); jobSSE.close(); jobSSE = null; };
+}
+function appendJobLog(type, message) { const log = document.getElementById('jobLog'); if (!log) return; log.style.display = 'block'; const line = document.createElement('div'); line.className = type; line.textContent = message; log.appendChild(line); log.scrollTop = log.scrollHeight; }
+
+// ── Log viewer ─────────────────────────────────────
+function openLogViewer(bridgeUrl) {
+  document.getElementById('logViewerBody').innerHTML = '';
+  document.getElementById('logViewer').classList.add('active');
+  if (logSSE) logSSE.close();
+  logSSE = new EventSource(bridgeUrl + '/logs');
+  logSSE.onmessage = (e) => { try { const entry = JSON.parse(e.data); const body = document.getElementById('logViewerBody'); const line = document.createElement('div'); line.className = 'log-line'; line.innerHTML = '<span class="log-ts">' + new Date(entry.timestamp).toLocaleTimeString() + '</span>' + escapeHtml(entry.message); body.appendChild(line); while (body.children.length > 200) body.removeChild(body.firstChild); body.scrollTop = body.scrollHeight; } catch {} };
+  logSSE.onerror = () => { const body = document.getElementById('logViewerBody'); const line = document.createElement('div'); line.className = 'log-line'; line.style.color = 'var(--accent-red)'; line.textContent = 'SSE connection lost'; body.appendChild(line); };
+}
+function closeLogViewer() { document.getElementById('logViewer').classList.remove('active'); if (logSSE) { logSSE.close(); logSSE = null; } }
+
+// ── Init ───────────────────────────────────────────
+pollAll();
+setInterval(pollAll, POLL_INTERVAL);
+setInterval(discoverBridges, 60000);
+</script>
+</body>
+</html>

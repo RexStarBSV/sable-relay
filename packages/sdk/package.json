@@ -1,0 +1,43 @@
+{
+  "name": "@relay-federation/sdk",
+  "version": "0.3.0",
+  "description": "JavaScript SDK for the Federated SPV Relay Mesh — connect to any bridge from your app",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "license": "BSL-1.1",
+  "author": "zcooL",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zcoolz/relay-federation.git",
+    "directory": "packages/sdk"
+  },
+  "keywords": [
+    "bsv",
+    "spv",
+    "relay",
+    "bridge",
+    "federation",
+    "bitcoin",
+    "sdk"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "lib/"
+  ],
+  "peerDependencies": {
+    "@bsv/sdk": ">=1.10.1"
+  },
+  "peerDependenciesMeta": {
+    "@bsv/sdk": {
+      "optional": true
+    }
+  }
+}

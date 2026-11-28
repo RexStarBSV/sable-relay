@@ -1,0 +1,387 @@
+{
+ "/broadcast p2p": {
+  "status": 200,
+  "text": "{\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\",\"peers\":2,\"confirmed\":true,\"source\":\"p2p\",\"federation\":{\"bridges\":1,\"totalBsvPeers\":4,\"confirmations\":[{\"ok\":true}]}}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     "p2p",
+     4
+    ]
+   ],
+   "putTx": [],
+   "spent": [],
+   "p2p": [
+    [
+     172,
+     10000
+    ]
+   ]
+  },
+  "upstream": []
+ },
+ "/broadcast arc": {
+  "status": 200,
+  "text": "{\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\",\"peers\":2,\"confirmed\":true,\"source\":\"arc\",\"federation\":{\"bridges\":1,\"totalBsvPeers\":4,\"confirmations\":[{\"ok\":true}]}}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     "arc",
+     4
+    ]
+   ],
+   "putTx": [],
+   "spent": [],
+   "p2p": [
+    [
+     172,
+     10000
+    ]
+   ]
+  },
+  "upstream": [
+   {
+    "url": "https://arc.gorillapool.io/v1/tx",
+    "method": "POST",
+    "contentType": "application/octet-stream"
+   }
+  ]
+ },
+ "/broadcast arcStoredThenWoc": {
+  "status": 200,
+  "text": "{\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\",\"peers\":2,\"confirmed\":true,\"source\":\"woc\",\"federation\":{\"bridges\":1,\"totalBsvPeers\":4,\"confirmations\":[{\"ok\":true}]}}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     "woc",
+     4
+    ]
+   ],
+   "putTx": [],
+   "spent": [],
+   "p2p": [
+    [
+     172,
+     10000
+    ]
+   ]
+  },
+  "upstream": [
+   {
+    "url": "https://arc.gorillapool.io/v1/tx",
+    "method": "POST",
+    "contentType": "application/octet-stream"
+   },
+   {
+    "url": "https://api.whatsonchain.com/v1/bsv/main/tx/raw",
+    "method": "POST",
+    "contentType": "application/json"
+   }
+  ]
+ },
+ "/broadcast allFail": {
+  "status": 502,
+  "text": "{\"error\":\"Broadcast failed — no miner accepted the transaction\",\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\"}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [],
+   "putTx": [],
+   "spent": [],
+   "p2p": [
+    [
+     172,
+     10000
+    ]
+   ]
+  },
+  "upstream": [
+   {
+    "url": "https://arc.gorillapool.io/v1/tx",
+    "method": "POST",
+    "contentType": "application/octet-stream"
+   },
+   {
+    "url": "https://api.whatsonchain.com/v1/bsv/main/tx/raw",
+    "method": "POST",
+    "contentType": "application/json"
+   }
+  ]
+ },
+ "/broadcast noP2pNode": {
+  "status": 200,
+  "text": "{\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\",\"peers\":2,\"confirmed\":true,\"source\":\"woc\",\"federation\":{\"bridges\":1,\"totalBsvPeers\":4,\"confirmations\":[{\"ok\":true}]}}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     "woc",
+     0
+    ]
+   ],
+   "putTx": [],
+   "spent": [],
+   "p2p": []
+  },
+  "upstream": [
+   {
+    "url": "https://arc.gorillapool.io/v1/tx",
+    "method": "POST",
+    "contentType": "application/octet-stream"
+   },
+   {
+    "url": "https://api.whatsonchain.com/v1/bsv/main/tx/raw",
+    "method": "POST",
+    "contentType": "application/json"
+   }
+  ]
+ },
+ "/api/broadcast p2p": {
+  "status": 200,
+  "text": "{\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\",\"peers\":2,\"confirmed\":true,\"source\":\"p2p\",\"federation\":{\"bridges\":1,\"totalBsvPeers\":4,\"confirmations\":[{\"ok\":true}]}}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     "p2p",
+     4
+    ]
+   ],
+   "putTx": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "spent": [
+    [
+     "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+     0,
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24"
+    ]
+   ],
+   "p2p": [
+    [
+     172,
+     10000
+    ]
+   ]
+  },
+  "upstream": []
+ },
+ "/api/broadcast arc": {
+  "status": 200,
+  "text": "{\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\",\"peers\":2,\"confirmed\":true,\"source\":\"arc\",\"federation\":{\"bridges\":1,\"totalBsvPeers\":4,\"confirmations\":[{\"ok\":true}]}}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     "arc",
+     4
+    ]
+   ],
+   "putTx": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "spent": [
+    [
+     "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+     0,
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24"
+    ]
+   ],
+   "p2p": [
+    [
+     172,
+     10000
+    ]
+   ]
+  },
+  "upstream": [
+   {
+    "url": "https://arc.gorillapool.io/v1/tx",
+    "method": "POST",
+    "contentType": "application/octet-stream"
+   }
+  ]
+ },
+ "/api/broadcast arcStoredThenWoc": {
+  "status": 200,
+  "text": "{\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\",\"peers\":2,\"confirmed\":true,\"source\":\"woc\",\"federation\":{\"bridges\":1,\"totalBsvPeers\":4,\"confirmations\":[{\"ok\":true}]}}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     "woc",
+     4
+    ]
+   ],
+   "putTx": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "spent": [
+    [
+     "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+     0,
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24"
+    ]
+   ],
+   "p2p": [
+    [
+     172,
+     10000
+    ]
+   ]
+  },
+  "upstream": [
+   {
+    "url": "https://arc.gorillapool.io/v1/tx",
+    "method": "POST",
+    "contentType": "application/octet-stream"
+   },
+   {
+    "url": "https://api.whatsonchain.com/v1/bsv/main/tx/raw",
+    "method": "POST",
+    "contentType": "application/json"
+   }
+  ]
+ },
+ "/api/broadcast allFail": {
+  "status": 502,
+  "text": "{\"error\":\"Broadcast failed — no miner accepted the transaction\",\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\"}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [],
+   "putTx": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "spent": [],
+   "p2p": [
+    [
+     172,
+     10000
+    ]
+   ]
+  },
+  "upstream": [
+   {
+    "url": "https://arc.gorillapool.io/v1/tx",
+    "method": "POST",
+    "contentType": "application/octet-stream"
+   },
+   {
+    "url": "https://api.whatsonchain.com/v1/bsv/main/tx/raw",
+    "method": "POST",
+    "contentType": "application/json"
+   }
+  ]
+ },
+ "/api/broadcast noP2pNode": {
+  "status": 200,
+  "text": "{\"txid\":\"f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24\",\"peers\":2,\"confirmed\":true,\"source\":\"woc\",\"federation\":{\"bridges\":1,\"totalBsvPeers\":4,\"confirmations\":[{\"ok\":true}]}}",
+  "trace": {
+   "relay": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "confirm": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     "woc",
+     0
+    ]
+   ],
+   "putTx": [
+    [
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24",
+     172
+    ]
+   ],
+   "spent": [
+    [
+     "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+     0,
+     "f8dc20dccb6c5419f6ab23496c05365d3e57b1a6be253cf730c691e52a4c6a24"
+    ]
+   ],
+   "p2p": []
+  },
+  "upstream": [
+   {
+    "url": "https://arc.gorillapool.io/v1/tx",
+    "method": "POST",
+    "contentType": "application/octet-stream"
+   },
+   {
+    "url": "https://api.whatsonchain.com/v1/bsv/main/tx/raw",
+    "method": "POST",
+    "contentType": "application/json"
+   }
+  ]
+ }
+}

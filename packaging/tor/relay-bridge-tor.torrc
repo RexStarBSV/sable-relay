@@ -1,0 +1,32 @@
+# Dedicated Tor instance for a relay-bridge onion endpoint.
+# Replace __ROOT__ with the directory that holds this instance (for example /srv/relay-bridge-tor).
+# Create it first:  mkdir -p __ROOT__/data __ROOT__/hs && chmod 700 __ROOT__/data __ROOT__/hs
+# Tor refuses to start if the hs directory is more open than 0700.
+
+DataDirectory __ROOT__/data
+Log notice file __ROOT__/tor.log
+
+# SOCKS port the bridge uses for outbound dials (config: tor.socks "127.0.0.1:9052").
+# A port other than 9050 keeps this instance apart from any system Tor.
+SocksPort 127.0.0.1:9052
+# No control port: the bridge never needs one.
+ControlPort 0
+
+# The onion service. The key lives in __ROOT__/hs/hs_ed25519_secret_key.
+# BACK IT UP BEFORE YOU PUBLISH THE ADDRESS. Losing it loses the address.
+HiddenServiceDir __ROOT__/hs
+HiddenServiceVersion 3
+
+# Mesh WebSocket: onion port 8333 -> the bridge's mesh listener on loopback.
+# In onion-only mode set "host": "127.0.0.1" in the bridge config so nothing listens on a public interface.
+HiddenServicePort 8333 127.0.0.1:8333
+
+# Optional status port. Map it ONLY to the restricted mesh status listener (config onion.exposeStatus,
+# default 127.0.0.1:9334), never to the full status server on 9333.
+#HiddenServicePort 9333 127.0.0.1:9334
+
+# Limits and denial-of-service defences.
+HiddenServiceMaxStreams 64
+HiddenServiceMaxStreamsCloseCircuit 1
+HiddenServiceEnableIntroDoSDefense 1
+HiddenServicePoWDefensesEnabled 1

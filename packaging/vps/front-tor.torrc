@@ -1,0 +1,5 @@
+# Tor client on the VPS (variant A). SOCKS only, no onion service here.
+DataDirectory /var/lib/tor-front
+SocksPort 127.0.0.1:9050
+ControlPort 0
+Log notice file /var/lib/tor-front/tor.log

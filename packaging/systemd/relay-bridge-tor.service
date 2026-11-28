@@ -1,0 +1,27 @@
+# Dedicated Tor instance for the bridge's onion endpoint. Not installed by the bridge: copy it to
+# /etc/systemd/system/, replace __USER__ (the bridge's service user) and __ROOT__ (see the torrc), then
+#   systemctl daemon-reload && systemctl enable --now relay-bridge-tor.service
+[Unit]
+Description=Tor instance for the relay-bridge onion endpoint
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+# Wait until the (possibly late-mounted) data volume holds this instance's directory.
+ExecStartPre=/bin/sh -c 'i=0; while [ ! -d __ROOT__/data ] && [ $i -lt 60 ]; do i=$((i+1)); sleep 5; done; test -d __ROOT__/data'
+ExecStart=/usr/bin/tor -f __ROOT__/relay-bridge-tor.torrc
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=360
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=__ROOT__
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

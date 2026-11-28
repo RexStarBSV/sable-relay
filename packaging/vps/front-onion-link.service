@@ -1,0 +1,22 @@
+# VPS front, variant A: forward public port 8333 to the bridge's onion service through the local Tor client.
+# Replace __ONION__ with your bridge's onion host name (without ws:// and without the port).
+# socat speaks SOCKS4A, which Tor accepts; the name is resolved by Tor, never by the VPS.
+# For the restricted status port add a second copy of this unit with 9333 and onion port 9333.
+[Unit]
+Description=relay-bridge front: public 8333 to the bridge onion
+After=network-online.target tor@default.service
+Wants=network-online.target
+
+[Service]
+User=nobody
+ExecStart=/usr/bin/socat TCP-LISTEN:8333,fork,reuseaddr,max-children=300 SOCKS4A:127.0.0.1:__ONION__:8333,socksport=9050
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target
