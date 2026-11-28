@@ -180,4 +180,4 @@ The Additional Use Grant allows personal, non-commercial, educational and evalua
 
 This fork is not affiliated with or endorsed by Indelible Federation, and no permission from the Licensor is claimed or implied. The original Relay Federation was written by Indelible Federation and its contributors, and the credit for the design and the base code is theirs. Sable keeps the original licence and notices.
 
-Sable modifications are copyright their author, and "Sable" is a project name and mark of the maintainer, separate from the code licence above. Maintainer: RexStar(BSV). Contributions, questions, and security reports all go through this repository: see [Contributing](#contributing) and [SECURITY.md](SECURITY.md).
+Sable modifications are copyright their author, and "Sable" is a project name and mark of the maintainer, separate from the code licence above. Maintainer: RexStarBSV. Contributions, questions, and security reports all go through this repository: see [Contributing](#contributing) and [SECURITY.md](SECURITY.md).
