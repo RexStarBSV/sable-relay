@@ -2,6 +2,10 @@
 
 All notable changes to the federation bridge package. 5.3.0 is a security + reliability release — an SSRF guard on the dashboard proxy, bounded request bodies + broadcast rate-limiting, peer-mesh connection caps, a pinned and circuit-broken Teranode feed, an x402 payment-replay fix, and no hosted default endpoint.
 
+## 5.3.0-sable.2 (2026-12-17)
+
+**Unspent outputs are P2PKH only.** WhatsOnChain announced on 2026-12-14 that its address UTXO endpoints now also return bare pay-to-pubkey and bare multisig outputs, marked with a `scriptType` field. The bridge labelled every unspent output from WhatsOnChain as P2PKH, so an output of another kind would have been handed to a wallet with the wrong locking script, and the wallet's spend would be rejected. `GET /utxos/:address`, `GET /api/address/:addr/unspent` and the address balance now skip any entry marked `scriptType`, or whose script hash is not the address's P2PKH script, from WhatsOnChain and GorillaPool. No change for addresses that hold only P2PKH outputs.
+
 ## 5.3.0 — 2026-07-22
 
 **Security + reliability hardening.** A batch of fixes that close request-handling and peer-mesh attack surface, make broadcasts and payments more robust, and stop the bridge from depending on any hosted default endpoint. Drop-in upgrade from 5.2.0 — your config and data are preserved. One behavior change to note (unhandled-error exit, below); everything else is transparent.
