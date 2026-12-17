@@ -134,6 +134,23 @@ export function makePeekBucket (config) {
 // needs it for the inline style attributes. connect-src allows http(s) so the multi-bridge mesh view still reaches
 // operator-configured bridge URLs (same-origin /mesh/proxy first); img-src allows http(s) for inscription thumbnails.
 export const DASHBOARD_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; connect-src 'self' http: https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+/**
+ * True when a provider unspent entry may be treated as a P2PKH output.
+ * WhatsOnChain marks bare P2PK / multisig outputs with `scriptType` and a `script`
+ * hash; such entries are not spendable by a P2PKH-only wallet. When p2pkhScriptHex
+ * is given, a present `script` hash must equal sha256(script) in either byte order.
+ */
+function isP2pkhUtxoEntry (u, p2pkhScriptHex) {
+  if (!u || typeof u !== 'object') return false
+  if (u.scriptType !== undefined && u.scriptType !== null) return false
+  if (u.script !== undefined && u.script !== null && p2pkhScriptHex) {
+    const h = createHash('sha256').update(Buffer.from(p2pkhScriptHex, 'hex')).digest()
+    const got = String(u.script).toLowerCase()
+    if (got !== h.toString('hex') && got !== Buffer.from(h).reverse().toString('hex')) return false
+  }
+  return true
+}
+
 export class StatusServer {
   /**
    * @param {object} opts
@@ -1980,6 +1997,7 @@ export class StatusServer {
     //   2. WoC /address/:addr/unspent fallback (caps at 1000 outputs).
     // Returns [{ txid, vout, satoshis, scriptHex }]; 200 [] for an address with no UTXOs.
     // WoC omits locking scripts, so scriptHex is derived as the P2PKH script of the address.
+    // Entries marked scriptType (bare P2PK / multisig) or carrying a different script hash are skipped.
     const utxosMatch = path.match(/^\/utxos\/([a-zA-Z0-9]{20,80})$/)
     if (req.method === 'GET' && utxosMatch) {
       const address = utxosMatch[1]
@@ -2009,7 +2027,7 @@ export class StatusServer {
         const woc = await resp.json()
         let scriptHex = ''
         try { scriptHex = `76a914${addressToHash160(address)}88ac` } catch {}
-        const out = (Array.isArray(woc) ? woc : []).map(u => ({
+        const out = (Array.isArray(woc) ? woc : []).filter(u => isP2pkhUtxoEntry(u, scriptHex)).map(u => ({
           txid: u.tx_hash, vout: u.tx_pos, satoshis: u.value, scriptHex
         }))
         res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -3382,7 +3400,7 @@ export class StatusServer {
       const gpPromise = this._fetchProvider(
         `https://ordinals.gorillapool.io/api/txos/address/${addr}/unspent`,
         { signal: AbortSignal.timeout(10000) }
-      ).then(r => r.ok ? r.json() : []).catch(() => [])
+      ).then(r => r.ok ? r.json() : []).then(d => Array.isArray(d) ? d.filter(u => isP2pkhUtxoEntry(u)) : []).catch(() => [])
 
       const [localUtxos, gpData] = await Promise.all([localPromise, gpPromise])
 
@@ -3614,7 +3632,7 @@ export class StatusServer {
       const gpBal = this._fetchProvider(
         `https://ordinals.gorillapool.io/api/txos/address/${addr}/unspent`,
         { signal: AbortSignal.timeout(10000) }
-      ).then(r => r.ok ? r.json() : []).catch(() => [])
+      ).then(r => r.ok ? r.json() : []).then(d => Array.isArray(d) ? d.filter(u => isP2pkhUtxoEntry(u)) : []).catch(() => [])
 
       const [localUtxos, gpData] = await Promise.all([localBal, gpBal])
       // GP is authoritative — it tracks the real UTXO set.
