@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/sable-logo.svg" width="160" alt="Sable logo: a silver paw print with a soft gold glow, its pads joined like a mesh"></p>
+
 # Sable
 
 **Sable is a privacy-hardened, Tor-first, compatible fork of [Relay Federation](https://github.com/indelible-federation/relay-federation) by Indelible Federation.**

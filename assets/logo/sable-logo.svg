@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="26"/></filter><filter id="glow2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+<g id="pads">
+<path d="M256 268 C320 268 370 318 370 370 C370 414 330 424 300 410 C280 401 268 398 256 398 C244 398 232 401 212 410 C182 424 142 414 142 370 C142 318 192 268 256 268 Z"/>
+<ellipse cx="140" cy="226" rx="34" ry="42" transform="rotate(-25 140 226)"/><ellipse cx="206" cy="150" rx="34" ry="44" transform="rotate(-8 206 150)"/>
+<ellipse cx="306" cy="150" rx="34" ry="44" transform="rotate(8 306 150)"/><ellipse cx="372" cy="226" rx="34" ry="42" transform="rotate(25 372 226)"/>
+</g>
+</defs>
+<rect width="512" height="512" rx="96" fill="#15171c"/>
+<use href="#pads" fill="#f2b705" opacity="0.9" filter="url(#glow)"/><use href="#pads" fill="#ffc81a" opacity="0.95" filter="url(#glow2)" transform="translate(256 290) scale(1.04) translate(-256 -290)"/>
+<g stroke="#6b717c" stroke-width="10" stroke-linecap="round"><line x1="256" y1="330" x2="140" y2="226"/><line x1="256" y1="330" x2="206" y2="150"/><line x1="256" y1="330" x2="306" y2="150"/><line x1="256" y1="330" x2="372" y2="226"/>
+<line x1="140" y1="226" x2="206" y2="150"/><line x1="206" y1="150" x2="306" y2="150"/><line x1="306" y1="150" x2="372" y2="226"/></g>
+<use href="#pads" fill="#c9ced6"/>
+</svg>
